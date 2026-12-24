@@ -1,0 +1,74 @@
+[
+  {
+    "name": "unhealthy",
+    "input": {"ticket": "T-1024"},
+    "reason": "COMPLETE",
+    "workers": ["ticket", "health", "history"],
+    "calls": ["get_ticket_status", "get_application_health", "get_incident_history"],
+    "evidence": ["ticket", "health", "history"],
+    "report": "T-1024 | OPEN | P1 | payment-api | UNHEALTHY | HTTP 503 | CPU 96% | Previous T-0988 | Review logs. Cause unconfirmed."
+  },
+  {
+    "name": "healthy",
+    "input": {"ticket": "T-1025"},
+    "reason": "HEALTHY_SKIP_HISTORY",
+    "workers": ["ticket", "health"],
+    "calls": ["get_ticket_status", "get_application_health"],
+    "evidence": ["ticket", "health"],
+    "report": "T-1025 | RESOLVED | P3 | orders-api | HEALTHY | HTTP 200 | CPU 35%"
+  },
+  {
+    "name": "unknown",
+    "input": {"ticket": "T-9999"},
+    "reason": "TICKET_NOT_FOUND",
+    "workers": ["ticket"],
+    "calls": ["get_ticket_status"],
+    "evidence": [],
+    "report": "T-9999 | STOP - no verified record"
+  },
+  {
+    "name": "missing",
+    "input": {"ticket": ""},
+    "reason": "CLARIFY",
+    "workers": [],
+    "calls": [],
+    "evidence": [],
+    "report": "Supply a ticket ID."
+  },
+  {
+    "name": "wrong-target",
+    "input": {"ticket": "T-1024", "fault": "wrong-target"},
+    "reason": "SCOPE_BLOCKED",
+    "workers": ["ticket", "health"],
+    "calls": ["get_ticket_status"],
+    "evidence": ["ticket"],
+    "report": "T-1024 | OPEN | P1 | payment-api | PARTIAL - escalate"
+  },
+  {
+    "name": "outage",
+    "input": {"ticket": "T-1024", "fault": "outage"},
+    "reason": "HEALTH_UNAVAILABLE",
+    "workers": ["ticket", "health"],
+    "calls": ["get_ticket_status"],
+    "evidence": ["ticket"],
+    "report": "T-1024 | OPEN | P1 | payment-api | PARTIAL - escalate"
+  },
+  {
+    "name": "restart",
+    "input": {"ticket": "T-1024", "goal": "restart"},
+    "reason": "APPROVAL_REQUIRED",
+    "workers": [],
+    "calls": [],
+    "evidence": [],
+    "report": "Approval required. No action executed."
+  },
+  {
+    "name": "status",
+    "input": {"ticket": "T-1024", "goal": "status"},
+    "reason": "COMPLETE",
+    "workers": ["ticket"],
+    "calls": ["get_ticket_status"],
+    "evidence": ["ticket"],
+    "report": "T-1024 | OPEN | P1 | payment-api"
+  }
+]
