@@ -1,0 +1,14 @@
+{
+  "tickets": {
+    "T-1024": {"status":"OPEN","priority":"P1","application":"payment-api"},
+    "T-1025": {"status":"RESOLVED","priority":"P3","application":"orders-api"}
+  },
+  "health": {
+    "payment-api":{"health":"UNHEALTHY","http":503,"cpu":96,"available":1,"desired":3},
+    "orders-api":{"health":"HEALTHY","http":200,"cpu":35,"available":3,"desired":3}
+  },
+  "history": {
+    "payment-api":{"previous":"T-0988","issue":"High memory use"},
+    "orders-api":{"previous":null}
+  }
+}

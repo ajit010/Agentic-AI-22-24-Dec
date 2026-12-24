@@ -1,0 +1,101 @@
+diff --git a/11_evaluate.py b/11_evaluate.py
+index 356dcb2..7abd6e5 100644
+--- a/11_evaluate.py
++++ b/11_evaluate.py
+@@ -4,6 +4,7 @@ import asyncio
+ import json
+ from assessment import CASES, execute, grade
+ from telemetry import OUT
++from latency import classify, valid_ms
+ 
+ 
+ async def evaluate(args):
+@@ -14,14 +15,19 @@ async def evaluate(args):
+         result, trace = await execute(case, regression=args.regression)
+         errors = grade(case, result, trace)
+         status = "FAIL" if errors else "PASS"
+-        print(status, case["name"], result.get("reason"), ", ".join(errors))
++        elapsed = trace.events[-1].get("elapsed_ms")
++        speed = classify(elapsed, args.limit_ms)
++        print(status, case["name"], result.get("reason"), elapsed, "ms", speed, ", ".join(errors))
+         if "calls" in errors:
+             print("  Expected", errors["calls"]["expected"])
+             print("  Actual  ", errors["calls"]["actual"])
+         rows.append(dict(case=case["name"], status=status, differences=errors,
++                         latency=speed, limit_ms=args.limit_ms,
+                          request_id=trace.id, metrics=trace.events[-1]))
+     passed = sum(r["status"] == "PASS" for r in rows)
+     print(f"{passed}/{len(rows)} passed ({100*passed/len(rows):.1f}%)")
++    for label in ("OK", "SLOW", "UNKNOWN"):
++        print(label, sum(r["latency"] == label for r in rows))
+     name = "regression" if args.regression else "baseline"
+     if args.case:
+         name += "-" + args.case
+@@ -34,4 +40,8 @@ async def evaluate(args):
+ parser = argparse.ArgumentParser()
+ parser.add_argument("--case", choices=[c["name"] for c in CASES])
+ parser.add_argument("--regression", action="store_true", help="Disable the healthy-service shortcut")
+-raise SystemExit(asyncio.run(evaluate(parser.parse_args())))
++parser.add_argument("--limit-ms", type=float, default=2000, help="Positive threshold in milliseconds")
++args = parser.parse_args()
++if not valid_ms(args.limit_ms) or args.limit_ms == 0:
++    parser.error("--limit-ms must be positive and finite")
++raise SystemExit(asyncio.run(evaluate(args)))
+diff --git a/latency.py b/latency.py
+new file mode 100644
+index 0000000..13fb1de
+--- /dev/null
++++ b/latency.py
+@@ -0,0 +1,16 @@
++"""Classify the end event of a single investigation, in milliseconds."""
++from math import isfinite
++
++
++def valid_ms(value):
++    if type(value) is int:
++        return value >= 0
++    return type(value) is float and isfinite(value) and value >= 0
++
++
++def classify(elapsed_ms, limit_ms=2000):
++    if not valid_ms(limit_ms) or limit_ms == 0:
++        raise ValueError("Limit must be positive and finite")
++    if not valid_ms(elapsed_ms):
++        return "UNKNOWN"
++    return "SLOW" if elapsed_ms > limit_ms else "OK"
+diff --git a/test_latency.py b/test_latency.py
+new file mode 100644
+index 0000000..be3dd03
+--- /dev/null
++++ b/test_latency.py
+@@ -0,0 +1,30 @@
++import unittest
++from latency import classify
++
++
++class LatencyTests(unittest.TestCase):
++    def test_below(self):
++        self.assertEqual(classify(1999), "OK")
++
++    def test_boundary(self):
++        self.assertEqual(classify(2000), "OK")
++
++    def test_above(self):
++        self.assertEqual(classify(2000.01), "SLOW")
++
++    def test_zero_elapsed(self):
++        self.assertEqual(classify(0), "OK")
++
++    def test_custom_limit(self):
++        self.assertEqual(classify(51, 50), "SLOW")
++
++    def test_invalid_reading(self):
++        for value in (None, -1, "2000", True, float("nan"), float("inf")):
++            with self.subTest(value=value):
++                self.assertEqual(classify(value), "UNKNOWN")
++
++    def test_invalid_limit(self):
++        for value in (None, 0, -1, False, "50", float("inf"), float("nan")):
++            with self.subTest(value=value):
++                with self.assertRaises(ValueError):
++                    classify(100, value)
